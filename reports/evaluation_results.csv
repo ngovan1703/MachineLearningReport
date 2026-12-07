@@ -1,0 +1,12 @@
+Split,Model,Metric,Value
+Test,best_model,Accuracy,0.9148936170212766
+Test,best_model,Macro Precision,0.9162087912087913
+Test,best_model,Macro Recall,0.9131818181818181
+Test,best_model,Macro F1-Score,0.9142726858185134
+Test,best_model,Poisonous Recall,0.8863636363636364
+Test,best_model,Poisonous Precision,0.9285714285714286
+Test,best_model,Poisonous F1-Score,0.9069767441860465
+Test,best_model,False Negatives (FN),15.0
+Test,best_model,False Positives (FP),9.0
+Test,best_model,True Negatives (TN),141.0
+Test,best_model,True Positives (TP),117.0

@@ -1,0 +1,5 @@
+Model,Accuracy,Precision,Recall,F1-score,Poisonous Recall,Poisonous Precision,Poisonous F1,False Negatives (FN)
+logistic_regression,0.9149,0.9171,0.9127,0.9142,0.8788,0.9355,0.9062,16
+decision_tree,0.8723,0.8726,0.8709,0.8716,0.8485,0.875,0.8615,20
+random_forest,0.9255,0.9259,0.9245,0.9251,0.9091,0.9302,0.9195,12
+svm,0.9149,0.9162,0.9132,0.9143,0.8864,0.9286,0.907,15

@@ -1,0 +1,60 @@
+===========================================================================
+BÁO CÁO TỔNG KẾT THỰC NGHIỆM PHÂN LOẠI NẤM (EDIBLE VS POISONOUS)
+===========================================================================
+
+1. TỔNG QUAN DỮ LIỆU THỰC TẾ:
+   - Tổng số ảnh: 2.820 ảnh (100% hợp lệ giải mã bằng OpenCV)
+   - Phân chia: Training (2.256 ảnh), Validation (282 ảnh), Test (282 ảnh)
+   - Phát hiện trùng lặp: 961 ảnh trùng byte SHA-256 chéo giữa các tập từ nguồn gốc Kaggle
+
+2. KHÔNG GIAN ĐẶC TRƯNG TRUYỀN THỐNG:
+   - HOG: 1.764 chiều (hình học, biên cạnh)
+   - Color Histogram (HSV): 64 chiều (sắc độ, bão hòa, độ sáng)
+   - LBP: 18 chiều (vi kết cấu bề mặt mũ nấm)
+   - Tổng cộng vector đặc trưng: 1.846 chiều
+
+3. BẢNG SO SÁNH 4 MÔ HÌNH TRÊN TẬP VALIDATION (DÒ CHỌN MÔ HÌNH):
+              Model  Accuracy  Precision  Recall  F1-score  Poisonous Recall  Poisonous Precision  Poisonous F1  False Negatives (FN)
+logistic_regression    0.9149     0.9171  0.9127    0.9142            0.8788               0.9355        0.9062                    16
+      decision_tree    0.8723     0.8726  0.8709    0.8716            0.8485               0.8750        0.8615                    20
+      random_forest    0.9255     0.9259  0.9245    0.9251            0.9091               0.9302        0.9195                    12
+                svm    0.9149     0.9162  0.9132    0.9143            0.8864               0.9286        0.9070                    15
+
+4. BẢNG SO SÁNH 4 MÔ HÌNH TRÊN TẬP TEST ĐỘC LẬP (CÙNG ĐIỀU KIỆN HUẤN LUYỆN TRÊN TRAIN):
+              Model  Accuracy  Precision  Recall  F1-score  Poisonous Recall  Poisonous Precision  Poisonous F1  False Negatives (FN)
+logistic_regression    0.8972     0.9007  0.8942    0.8961            0.8485               0.9256        0.8854                    20
+      decision_tree    0.8369     0.8407  0.8330    0.8348            0.7727               0.8644        0.8160                    30
+      random_forest    0.9149     0.9182  0.9123    0.9140            0.8712               0.9426        0.9055                    17
+                svm    0.8617     0.8700  0.8568    0.8593            0.7803               0.9115        0.8408                    29
+
+4B. ĐỐI CHIẾU TRAIN - VALIDATION - TEST (KIỂM CHỨNG OVERFIT):
+              Model  Train Acc  Val Acc  Test Acc  Acc Gap (Train-Test)  Train F1  Val F1  Test F1  Train Poisonous Recall  Val Poisonous Recall  Test Poisonous Recall  Recall Gap (Train-Test)  Test FN
+logistic_regression     0.9991   0.9149    0.8972                0.1020    0.9991  0.9142   0.8961                  0.9981                0.8788                 0.8485                   0.1496       20
+      decision_tree     0.9743   0.8723    0.8369                0.1374    0.9742  0.8716   0.8348                  0.9754                0.8485                 0.7727                   0.2027       30
+      random_forest     0.9991   0.9255    0.9149                0.0842    0.9991  0.9251   0.9140                  1.0000                0.9091                 0.8712                   0.1288       17
+                svm     0.9991   0.9149    0.8617                0.1374    0.9991  0.9143   0.8593                  1.0000                0.8864                 0.7803                   0.2197       29
+
+5. NHẬN XÉT CHUYÊN MÔN VÀ CĂN CỨ LỰA CHỌN MÔ HÌNH:
+   Dựa trên các bảng số liệu đối sánh thực nghiệm trên cả hai tập Validation và Test:
+   - Trong cùng điều kiện huấn luyện trên tập Training (2.256 ảnh), Random Forest đạt kết quả tốt nhất:
+     + Accuracy cao nhất (91.49%) và F1-Score cao nhất (0.9140).
+     + Poisonous Recall đạt 87.12% (nhận diện đúng 115/132 nấm độc), ghi nhận số ca bỏ sót
+       (False Negative) thấp nhất trong 4 thuật toán thử nghiệm (17 ca so với 20 ca của Logistic,
+       29 ca của SVM và 30 ca của Decision Tree).
+   - Khi được huấn luyện lại trên toàn bộ dữ liệu (Training + Validation = 2.538 ảnh) để triển khai thực tế (best_model),
+     độ nhạy nhận diện nấm độc tiếp tục tăng lên 88.64% (nhận diện đúng 117/132 nấm độc) và số ca bỏ sót giảm xuống còn 15 ca.
+   - Cơ chế Ensemble (quần thể cây kết hợp lấy mẫu Bootstrap) giúp giảm phương sai khi xử lý không gian
+     đặc trưng kết hợp (HOG + HSV + LBP), hạn chế hiện tượng quá khớp thường gặp ở cây quyết định đơn lẻ.
+   - Lưu ý chuyên môn: Do vẫn tồn tại 15 mẫu nấm độc bị phân loại nhầm trên tập Test, kết quả từ hệ thống
+     mang ý nghĩa thực nghiệm khoa học hỗ trợ, không thể thay thế cho đánh giá chuyên sâu từ chuyên gia nấm học.
+
+6. CHI TIẾT MA TRẬN NHẦM LẪN MÔ HÌNH TRIỂN KHAI THỰC TẾ TRÊN TẬP TEST:
+   - Mô hình: best_model
+   - Test Accuracy:            0.9149
+   - Test Macro F1-Score:      0.9143
+   - Test Poisonous Recall:    0.8864
+   - Test Poisonous Precision: 0.9286
+   - True Negatives (TN):      141 (Nấm ăn được nhận diện đúng)
+   - False Positives (FP):     9 (Nấm ăn được đoán nhầm là độc)
+   - False Negatives (FN):     15 (Nấm độc bị bỏ sót)
+   - True Positives (TP):      117 (Nấm độc nhận diện đúng)

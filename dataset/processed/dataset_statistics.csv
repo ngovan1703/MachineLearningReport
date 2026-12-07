@@ -1,0 +1,15 @@
+metric,value,description
+total_actual_images,2820,Tổng số ảnh thực tế
+valid_images,2820,Số ảnh hợp lệ giải mã thành công
+invalid_images,0,Số ảnh lỗi không giải mã được
+split_training_total,2256,Tổng ảnh tập Training
+split_training_edible,1200,Số ảnh edible trong tập Training
+split_training_poisonous,1056,Số ảnh poisonous trong tập Training
+split_validation_total,282,Tổng ảnh tập Validation
+split_validation_edible,150,Số ảnh edible trong tập Validation
+split_validation_poisonous,132,Số ảnh poisonous trong tập Validation
+split_test_total,282,Tổng ảnh tập Test
+split_test_edible,150,Số ảnh edible trong tập Test
+split_test_poisonous,132,Số ảnh poisonous trong tập Test
+total_edible,1500,Tổng ảnh edible (ăn được)
+total_poisonous,1320,Tổng ảnh poisonous (độc)

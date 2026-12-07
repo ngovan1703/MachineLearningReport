@@ -221,3 +221,13 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Virtual environments (extra local names)
+.venv312/
+
+# Dataset & large generated files (reproducible via download_dataset.py & main.py)
+dataset/raw/
+dataset/processed/image_features.csv
+
+# Personal / draft documents
+*.docx
