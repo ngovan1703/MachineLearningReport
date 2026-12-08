@@ -11,17 +11,23 @@ if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
 import cv2
+import joblib
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import seaborn as sns
+from matplotlib.patches import Patch
+from sklearn.metrics import auc, roc_curve
 
 from src.config import (
+    BEST_MODEL_NAME,
     CLASS_NAMES,
     CONFUSION_MATRICES_DIR,
+    FEATURES_PATH,
     METADATA_PATH,
     MODEL_COMPARISON_PATH,
     MODEL_DECISION_TREE,
+    MODEL_FILENAMES,
     MODEL_LOGISTIC_REGRESSION,
     MODEL_RANDOM_FOREST,
     MODEL_SVM,
@@ -31,6 +37,7 @@ from src.config import (
 from src.evaluate import run_comprehensive_evaluation
 from src.feature_extraction import extract_all_features, extract_color_histogram, extract_hog_features, extract_lbp_features
 from src.preprocessing import preprocess_image
+from src.train import load_feature_splits
 
 # Thiết lập phong cách hiển thị biểu đồ
 sns.set_theme(style="whitegrid", palette="muted")
@@ -323,6 +330,104 @@ def plot_feature_visualization():
     print("-> Đã lưu feature_visualization.png tại outputs/")
 
 
+def plot_roc_and_feature_importance():
+    """
+    Vẽ đường cong ROC-AUC trên tập Test và Top 12 đặc trưng quan trọng nhất của best_model.pkl.
+    Lưu thành outputs/roc_and_feature_importance.png.
+    """
+    if not FEATURES_PATH.exists():
+        print("Chưa có image_features.csv để vẽ ROC-AUC và Feature Importance.")
+        return
+
+    _, _, _, _, X_test, y_test, feature_cols = load_feature_splits()
+
+    model_specs = [
+        (BEST_MODEL_NAME, "Random Forest (best_model, Train+Val)", "#1b4f72", "-", 2.5),
+        (MODEL_RANDOM_FOREST, "Random Forest (Train)", "#1e8449", "--", 2.0),
+        (MODEL_SVM, "SVM (RBF)", "#c0392b", "-.", 2.0),
+        (MODEL_LOGISTIC_REGRESSION, "Logistic Regression", "#2874a6", ":", 2.0),
+        (MODEL_DECISION_TREE, "Decision Tree", "#d35400", "-.", 1.6),
+    ]
+
+    fig, axes = plt.subplots(1, 2, figsize=(15, 6))
+
+    # (a) Đường cong ROC-AUC trên tập Test
+    ax_roc = axes[0]
+    best_model = None
+    for model_key, label_name, color, linestyle, lw in model_specs:
+        model_path = MODEL_FILENAMES[model_key]
+        if not model_path.exists():
+            continue
+        model = joblib.load(model_path)
+        if model_key == BEST_MODEL_NAME:
+            best_model = model
+
+        if hasattr(model, "predict_proba"):
+            y_score = model.predict_proba(X_test)[:, 1]
+        elif hasattr(model, "decision_function"):
+            y_score = model.decision_function(X_test)
+        else:
+            continue
+
+        fpr, tpr, _ = roc_curve(y_test, y_score)
+        roc_auc = auc(fpr, tpr)
+        ax_roc.plot(fpr, tpr, color=color, linestyle=linestyle, lw=lw, label=f"{label_name} (AUC = {roc_auc:.4f})")
+
+    ax_roc.plot([0, 1], [0, 1], color="gray", linestyle="--", lw=1.2, label="Phân loại ngẫu nhiên (AUC = 0.5000)")
+    ax_roc.set_title(f"(a) Đường cong ROC-AUC trên tập Test ({len(y_test)} ảnh)", fontsize=12, fontweight="bold", pad=10)
+    ax_roc.set_xlabel("Tỷ lệ dương tính giả (False Positive Rate)", fontsize=11)
+    ax_roc.set_ylabel("Tỷ lệ dương tính thật (True Positive Rate)", fontsize=11)
+    ax_roc.set_xlim(-0.02, 1.02)
+    ax_roc.set_ylim(-0.02, 1.02)
+    ax_roc.legend(loc="lower right", fontsize=9)
+
+    # (b) Top 12 đặc trưng quan trọng nhất của best_model.pkl
+    ax_fi = axes[1]
+    if best_model is not None and hasattr(best_model, "feature_importances_"):
+        importances = best_model.feature_importances_
+        top_idx = np.argsort(importances)[-12:][::-1]
+        top_names = [feature_cols[i] for i in top_idx]
+        top_vals = importances[top_idx]
+
+        def _group_color(name: str) -> str:
+            if name.startswith("hog_"):
+                return "#2980b9"
+            if name.startswith("color_hsv_"):
+                return "#e67e22"
+            return "#8e44ad"
+
+        colors = [_group_color(n) for n in top_names]
+        y_pos = np.arange(len(top_names))
+        bars = ax_fi.barh(y_pos, top_vals[::-1], color=colors[::-1], edgecolor="black", height=0.7)
+        ax_fi.set_yticks(y_pos)
+        ax_fi.set_yticklabels(top_names[::-1], fontsize=10)
+        ax_fi.set_xlabel("Độ quan trọng Gini (Feature Importance)", fontsize=11)
+        ax_fi.set_title("(b) Top 12 đặc trưng quan trọng nhất (best_model.pkl)", fontsize=12, fontweight="bold", pad=10)
+        ax_fi.set_xlim(0, max(top_vals) * 1.18)
+
+        for bar in bars:
+            w = bar.get_width()
+            ax_fi.text(w + max(top_vals) * 0.015, bar.get_y() + bar.get_height() / 2, f"{w:.4f}", va="center", fontsize=9)
+
+        hog_sum = sum(v for n, v in zip(feature_cols, importances) if n.startswith("hog_")) * 100
+        hsv_sum = sum(v for n, v in zip(feature_cols, importances) if n.startswith("color_hsv_")) * 100
+        lbp_sum = sum(v for n, v in zip(feature_cols, importances) if n.startswith("lbp_")) * 100
+        legend_handles = [
+            Patch(facecolor="#2980b9", edgecolor="black", label=f"HOG (1.764 chiều): {hog_sum:.2f}%"),
+            Patch(facecolor="#e67e22", edgecolor="black", label=f"HSV (64 chiều): {hsv_sum:.2f}%"),
+            Patch(facecolor="#8e44ad", edgecolor="black", label=f"LBP (18 chiều): {lbp_sum:.2f}%"),
+        ]
+        ax_fi.legend(handles=legend_handles, title="Tổng đóng góp theo nhóm (1.846 chiều)", loc="lower right", fontsize=9)
+    else:
+        ax_fi.text(0.5, 0.5, "Mô hình tối ưu không hỗ trợ feature_importances_", ha="center", va="center")
+        ax_fi.axis("off")
+
+    plt.tight_layout()
+    fig.savefig(OUTPUTS_DIR / "roc_and_feature_importance.png", dpi=300)
+    plt.close(fig)
+    print("-> Đã lưu roc_and_feature_importance.png tại outputs/")
+
+
 def generate_all_visualizations():
     """
     Tạo toàn bộ hệ thống đồ thị và biểu đồ cho dự án.
@@ -334,6 +439,7 @@ def generate_all_visualizations():
     plot_confusion_matrix_heatmap()
     plot_all_models_confusion_matrices()
     plot_feature_visualization()
+    plot_roc_and_feature_importance()
     print("[HOÀN TẤT] Toàn bộ biểu đồ đã được lưu trong outputs/")
 
 
