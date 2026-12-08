@@ -19,7 +19,7 @@ from src.config import (
     REPORTS_DIR,
     VALID_IMAGE_EXTENSIONS,
 )
-from src.feature_extraction import extract_all_features, get_feature_dimensions
+from src.feature_extraction import extract_all_features, get_feature_column_names, get_feature_dimensions
 from src.predict import get_prediction_model, predict_mushroom_image
 
 
@@ -121,10 +121,10 @@ with tab_single:
         col1, col2 = st.columns(2)
         with col1:
             st.markdown("**Ảnh vừa tải lên:**")
-            st.image(Image.open(uploaded_file), use_container_width=True)
+            st.image(Image.open(uploaded_file), width="stretch")
         with col2:
             st.markdown("**Thao tác phân loại:**")
-            if st.button("🔍 Tiến hành phân loại", type="primary", use_container_width=True):
+            if st.button("🔍 Tiến hành phân loại", type="primary", width="stretch"):
                 with st.spinner("Đang trích xuất đặc trưng (HOG, HSV, LBP) và dự đoán..."):
                     try:
                         result = predict_mushroom_image(uploaded_file.getvalue())
@@ -167,9 +167,9 @@ with tab_batch:
                         index=["Thực tế Edible (0)", "Thực tế Poisonous (1)"],
                         columns=["Dự đoán Edible (0)", "Dự đoán Poisonous (1)"],
                     )
-                    st.dataframe(cm_df, use_container_width=True)
+                    st.dataframe(cm_df, width="stretch")
                 st.markdown("**Chi tiết kết quả từng ảnh:**")
-                st.dataframe(df_res, use_container_width=True)
+                st.dataframe(df_res, width="stretch")
                 st.download_button(
                     "⬇️ Tải kết quả dự đoán (.csv)",
                     df_res.to_csv(index=False).encode("utf-8"),
@@ -178,13 +178,16 @@ with tab_batch:
                 )
             else:
                 df_csv = pd.read_csv(batch_file)
-                feat_cols = [c for c in df_csv.columns if c.startswith(("hog_", "color_hsv_", "lbp_"))]
-                expected_dim = get_feature_dimensions()["total_dim"]
-                if len(feat_cols) != expected_dim:
-                    st.error(f"File CSV cần đúng {expected_dim} cột đặc trưng, hiện tìm thấy {len(feat_cols)} cột.")
+                expected_cols = get_feature_column_names()
+                missing_cols = [c for c in expected_cols if c not in df_csv.columns]
+                if missing_cols:
+                    st.error(
+                        f"File CSV thiếu {len(missing_cols)} cột đặc trưng chuẩn "
+                        f"(cần đủ {len(expected_cols)} cột hog_*, color_hsv_*, lbp_*)."
+                    )
                 else:
                     model = load_best_model()
-                    X = df_csv[feat_cols].to_numpy(dtype=np.float32)
+                    X = df_csv[expected_cols].to_numpy(dtype=np.float32)
                     preds = model.predict(X)
                     df_out = pd.DataFrame({
                         "pred_encoded": preds,
@@ -192,18 +195,20 @@ with tab_batch:
                     })
                     if "label_encoded" in df_csv.columns:
                         y_true = df_csv["label_encoded"].to_numpy(dtype=int)
-                        st.metric("Accuracy trên file CSV", f"{accuracy_score(y_true, preds)*100:.2f}%")
-                        st.metric("Poisonous Recall", f"{recall_score(y_true, preds, pos_label=1)*100:.2f}%")
-                    st.dataframe(df_out.head(100), use_container_width=True)
+                        c_acc, c_f1, c_rec = st.columns(3)
+                        c_acc.metric("Accuracy trên file CSV", f"{accuracy_score(y_true, preds)*100:.2f}%")
+                        c_f1.metric("Macro F1-Score", f"{f1_score(y_true, preds, average='macro', zero_division=0):.4f}")
+                        c_rec.metric("Poisonous Recall", f"{recall_score(y_true, preds, pos_label=1, zero_division=0)*100:.2f}%")
+                    st.dataframe(df_out.head(100), width="stretch")
         except Exception as e:
             st.error(f"⚠️ Lỗi xử lý file: {e}")
 
 # === TAB 3: SHOW KẾT QUẢ TRAIN / VAL / TEST & BIỂU ĐỒ ===
 with tab_report:
-    st.subheader("1. Thống kê bộ dữ liệu (2.820 ảnh / 47 loài)")
+    st.subheader("1. Thống kê bộ dữ liệu (2.820 ảnh)")
     stats_path = PROCESSED_DATA_DIR / "dataset_statistics.csv"
     if stats_path.exists():
-        st.dataframe(pd.read_csv(stats_path), use_container_width=True)
+        st.dataframe(pd.read_csv(stats_path), width="stretch")
     c1, c2 = st.columns(2)
     if (OUTPUTS_DIR / "class_distribution.png").exists():
         c1.image(str(OUTPUTS_DIR / "class_distribution.png"), caption="Phân bố 2 lớp (Edible vs Poisonous)")
@@ -214,7 +219,7 @@ with tab_report:
     st.subheader("2. Kết quả tinh chỉnh & chọn mô hình trên tập Validation (282 ảnh)")
     val_path = REPORTS_DIR / "model_comparison.csv"
     if val_path.exists():
-        st.dataframe(pd.read_csv(val_path), use_container_width=True)
+        st.dataframe(pd.read_csv(val_path), width="stretch")
     v1, v2 = st.columns(2)
     if (OUTPUTS_DIR / "model_comparison.png").exists():
         v1.image(str(OUTPUTS_DIR / "model_comparison.png"), caption="So sánh 4 mô hình trên Validation")
@@ -225,7 +230,7 @@ with tab_report:
     st.subheader("3. Kết quả đánh giá độc lập trên tập Test (282 ảnh)")
     test_path = REPORTS_DIR / "test_model_comparison.csv"
     if test_path.exists():
-        st.dataframe(pd.read_csv(test_path), use_container_width=True)
+        st.dataframe(pd.read_csv(test_path), width="stretch")
     t1, t2, t3 = st.columns(3)
     if (OUTPUTS_DIR / "test_model_comparison.png").exists():
         t1.image(str(OUTPUTS_DIR / "test_model_comparison.png"), caption="So sánh 4 mô hình trên Test")
@@ -233,6 +238,27 @@ with tab_report:
         t2.image(str(OUTPUTS_DIR / "test_poisonous_recall_comparison.png"), caption="Poisonous Recall trên Test")
     if (OUTPUTS_DIR / "confusion_matrix.png").exists():
         t3.image(str(OUTPUTS_DIR / "confusion_matrix.png"), caption="Confusion Matrix (best_model.pkl)")
+
+    st.markdown("---")
+    st.subheader("4. Kiểm chứng Overfitting (Train - Validation - Test)")
+    overfit_path = REPORTS_DIR / "train_val_test_comparison.csv"
+    if overfit_path.exists():
+        st.dataframe(pd.read_csv(overfit_path), width="stretch")
+    if (OUTPUTS_DIR / "train_val_test_comparison.png").exists():
+        st.image(str(OUTPUTS_DIR / "train_val_test_comparison.png"), caption="Đối chiếu Generalization Gap: Train vs Val vs Test")
+
+    st.markdown("---")
+    st.subheader("5. Đường cong ROC-AUC & Độ quan trọng đặc trưng (best_model.pkl)")
+    if (OUTPUTS_DIR / "roc_and_feature_importance.png").exists():
+        st.image(str(OUTPUTS_DIR / "roc_and_feature_importance.png"), caption="ROC-AUC trên Test & Top 12 đặc trưng quan trọng nhất")
+
+    st.markdown("---")
+    st.subheader("6. Thực nghiệm Stress-Test Dữ liệu Mất Cân Bằng (80:20 & 90:10)")
+    imb_path = REPORTS_DIR / "imbalanced_experiment_results.csv"
+    if imb_path.exists():
+        st.dataframe(pd.read_csv(imb_path), width="stretch")
+    if (OUTPUTS_DIR / "imbalanced_experiment.png").exists():
+        st.image(str(OUTPUTS_DIR / "imbalanced_experiment.png"), caption="So sánh Poisonous Recall khi Train lệch lớp")
 
 st.markdown("---")
 st.caption("Đồ án môn học Machine Learning • Triển khai bằng Scikit-Learn và Streamlit")
